@@ -222,9 +222,105 @@ describe('Task Management API', () => {
     });
 
     describe('Task Filtering API', () => {
+        describe('Positive Test Cases', () => {
+            // Test Case 1: Filter tasks by category
+            it('GET /filter-tasks should return tasks matching the category', async () => {
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '1'
+                    });
 
-        // Filtering API test cases
+                expect(res.status).toBe(200);
+                expect(res.body.length).toBe(4);
 
+                expect(res.body.map(task => task.id)).toEqual([
+                    't001', 't002', 't004', 't005'
+                ]);
+
+                expect(res.body.every(task => task.categoryId === '1')).toBe(true);
+            });
+
+            // Test Case 2: Filter tasks by priority
+            it('GET /filter-tasks should return tasks matching the priority', async () => {
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        priorityId: '1'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body.length).toBe(2);
+
+                expect(res.body.map(task => task.id)).toEqual([
+                    't002', 't004'
+                ]);
+
+                expect(res.body.every(task => task.priorityId === '1')).toBe(true);
+            });
+
+            // Test Case 3: Filter tasks by status
+            it('GET /filter-tasks should return tasks matching the status', async () => {
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        statusId: '1'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body.length).toBe(3);
+
+                expect(res.body.map(task => task.id)).toEqual([
+                    't001', 't002', 't005'
+                ]);
+
+                expect(res.body.every(task => task.statusId === '1')).toBe(true);
+            });
+
+            // Test Case 4: Filter tasks by subject
+            it('GET /filter-tasks should return tasks matching the subject', async () => {
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        subjectId: 'CMATH'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body.length).toBe(1);
+
+                expect(res.body.map(task => task.id)).toEqual([
+                    't001'
+                ]);
+
+                expect(res.body.every(task => task.subjectId === 'CMATH')).toBe(true);
+            });
+
+            // Test Case 5: Filter tasks using multiple criteria
+            it('GET /filter-tasks should return tasks matching all provided criteria', async () => {
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '1',
+                        priorityId: '1',
+                        statusId: '1',
+                        subjectId: 'DVOPS'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body.length).toBe(1);
+
+                expect(res.body.map(task => task.id)).toEqual([
+                    't002'
+                ]);
+
+                expect(res.body.every(task =>
+                    task.categoryId === '1' &&
+                    task.priorityId === '1' &&
+                    task.statusId === '1' &&
+                    task.subjectId === 'DVOPS'
+                )).toBe(true);
+            });
+        });
     });
 
 });
