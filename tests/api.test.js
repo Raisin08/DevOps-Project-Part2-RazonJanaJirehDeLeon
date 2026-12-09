@@ -259,7 +259,132 @@ describe('Task Management API', () => {
                 expect(res.status).toBe(400);
                 expect(res.body.message).toBe('Invalid sorting field. Use name, priority or date.');
             });
+        });
 
+        describe('Edge Cases', () => {
+            // Test Case 1: Empty task list
+            it('GET /tasks should return an empty array when no tasks exist', async () => {
+                await fs.writeFile(tasksFile, JSON.stringify([]), 'utf8');
+
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'name',
+                        order: 'asc'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body).toEqual([]);
+            });
+
+            // Test Case 2: Single task
+            it('GET /tasks should return a single task unchanged', async () => {
+                const singleTask = [testTasks[0]];
+
+                await fs.writeFile(
+                    tasksFile,
+                    JSON.stringify(singleTask),
+                    'utf8'
+                );
+
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'name',
+                        order: 'desc'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body).toEqual(singleTask);
+            });
+
+            // Test Case 3: Mixed-case task names
+            it('GET /tasks should sort task names regardless of letter case', async () => {
+                const mixedCaseTasks = [
+                    { id: 't001', name: 'machine Research' },
+                    { id: 't002', name: 'IoT project' },
+                    { id: 't003', name: 'amdt assignment' },
+                    { id: 't004', name: 'Complete DVOPS Project Part 2' }
+                ];
+
+                await fs.writeFile(
+                    tasksFile,
+                    JSON.stringify(mixedCaseTasks),
+                    'utf8'
+                );
+
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'name',
+                        order: 'asc'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body.map(task => task.id)).toEqual([
+                    't003', 't004', 't002', 't001'
+                ]);
+            });
+
+            // Test Case 4: Identical priority values
+            it('GET /tasks should preserve the relative order of tasks with identical priorities', async () => {
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'priority',
+                        order: 'asc'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body.map(task => task.id)).toEqual([
+                    't002', 't004', 't001', 't005', 't003'
+                ]);
+            });
+        });
+
+        describe('Default Behaviour', () => {
+            // Test Case 1: Both parameters omitted
+            it('GET /tasks should default to name ascending when no parameters are provided', async () => {
+                const res = await request(app)
+                    .get('/tasks');
+
+                expect(res.status).toBe(200);
+                expect(res.body.length).toBe(5);
+
+                expect(res.body.map(task => task.id)).toEqual([
+                    't003', 't002', 't004', 't001', 't005'
+                ]);
+            });
+
+            // Test Case 2: Sorting order omitted
+            it('GET /tasks should default to ascending when the sorting order is omitted', async () => {
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'priority'
+                    });
+
+                expect(res.status).toBe(200);
+
+                expect(res.body.map(task => task.id)).toEqual([
+                    't002', 't004', 't001', 't005', 't003'
+                ]);
+            });
+
+            // Test Case 3: Sorting field omitted
+            it('GET /tasks should default to name when the sorting field is omitted', async () => {
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        order: 'desc'
+                    });
+
+                expect(res.status).toBe(200);
+
+                expect(res.body.map(task => task.id)).toEqual([
+                    't005', 't001', 't004', 't002', 't003'
+                ]);
+            });
         });
     });
 
@@ -388,6 +513,78 @@ describe('Task Management API', () => {
 
                 expect(res.status).toBe(400);
                 expect(res.body.error).toBe('At least one filter option is required');
+            });
+        });
+
+        describe('Edge Cases', () => {
+            // Test Case 1: Empty task list
+            it('GET /filter-tasks should return an empty array when no tasks exist', async () => {
+                await fs.writeFile(tasksFile, JSON.stringify([]), 'utf8');
+
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '1'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body).toEqual([]);
+            });
+
+            // Test Case 2: No matching tasks
+            it('GET /filter-tasks should return an empty array when no tasks match', async () => {
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '999'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body).toEqual([]);
+            });
+
+            // Test Case 3: All tasks match
+            it('GET /filter-tasks should return all tasks when all tasks match the criteria', async () => {
+                const matchingTasks = testTasks.map(task => ({
+                    ...task,
+                    categoryId: '1'
+                }));
+
+                await fs.writeFile(
+                    tasksFile,
+                    JSON.stringify(matchingTasks),
+                    'utf8'
+                );
+
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '1'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body.length).toBe(5);
+                expect(res.body).toEqual(matchingTasks);
+            });
+
+            // Test Case 4: Single matching task
+            it('GET /filter-tasks should return a single matching task unchanged', async () => {
+                const singleTask = [testTasks[0]];
+
+                await fs.writeFile(
+                    tasksFile,
+                    JSON.stringify(singleTask),
+                    'utf8'
+                );
+
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '1'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body).toEqual(singleTask);
             });
 
         });
