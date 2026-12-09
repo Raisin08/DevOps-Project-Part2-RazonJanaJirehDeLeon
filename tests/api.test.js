@@ -3,6 +3,7 @@ const fs = require('fs').promises;
 const path = require('path');
 const { app, server } = require('../index');
 
+const templateFile = path.join(__dirname, '../utils/task.template.json');
 const tasksFile = path.join(__dirname, '../utils/task.json');
 
 const testTasks = [
@@ -65,18 +66,24 @@ const testTasks = [
 
 let originalData;
 let originalFileExists = false;
+let originalTemplateData;
+let originalTemplateExists = false;
 let backupReady = false;
 
-// Back up the original task data
+// Back up original task and template data
 beforeAll(async () => {
-
     try {
         originalData = await fs.readFile(tasksFile);
         originalFileExists = true;
     } catch (error) {
-        if (error.code !== 'ENOENT') {
-            throw error;
-        }
+        if (error.code !== 'ENOENT') { throw error; }
+    }
+
+    try {
+        originalTemplateData = await fs.readFile(templateFile);
+        originalTemplateExists = true;
+    } catch (error) {
+        if (error.code !== 'ENOENT') { throw error; }
     }
 
     backupReady = true;
@@ -84,17 +91,12 @@ beforeAll(async () => {
 
 // Reset test data before every test
 beforeEach(async () => {
-
-    await fs.writeFile(
-        tasksFile,
-        JSON.stringify(testTasks, null, 2),
-        'utf8'
-    );
+    await fs.writeFile(tasksFile, JSON.stringify(testTasks, null, 2), 'utf8');
+    await fs.writeFile(templateFile, JSON.stringify([], null, 2), 'utf8');
 });
 
-// Restore original task data and close the server
+// Restore original files and close server
 afterAll(async () => {
-
     try {
         if (backupReady) {
             if (originalFileExists) {
@@ -104,7 +106,17 @@ afterAll(async () => {
             }
         }
     } finally {
-        await new Promise(resolve => server.close(resolve));
+        try {
+            if (backupReady) {
+                if (originalTemplateExists) {
+                    await fs.writeFile(templateFile, originalTemplateData);
+                } else {
+                    await fs.rm(templateFile, { force: true });
+                }
+            }
+        } finally {
+            await new Promise(resolve => server.close(resolve));
+        }
     }
 });
 
@@ -386,6 +398,80 @@ describe('Task Management API', () => {
                 ]);
             });
         });
+
+        describe('Error Handling and Exceptions', () => {
+            // Test Case 1: Missing task file with template fallback
+            it('GET /tasks should use the template when the task file is missing', async () => {
+                const templateTasks = [
+                    testTasks[0],
+                    testTasks[2]
+                ];
+
+                await fs.writeFile(templateFile, JSON.stringify(templateTasks), 'utf8');
+                await fs.rm(tasksFile);
+
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'name',
+                        order: 'asc'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body.map(task => task.id)).toEqual([
+                    't003', 't001'
+                ]);
+            });
+
+            // Test Case 2: Malformed task JSON
+            it('GET /tasks should return 500 when the task file contains invalid JSON', async () => {
+                await fs.writeFile(tasksFile, 'Invalid JSON', 'utf8');
+
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'name',
+                        order: 'asc'
+                    });
+
+                expect(res.status).toBe(500);
+                expect(typeof res.body.message).toBe('string');
+                expect(res.body.message.length).toBeGreaterThan(0);
+            });
+
+            // Test Case 3: Missing task and template files
+            it('GET /tasks should return 500 when both task and template files are missing', async () => {
+                await fs.rm(tasksFile);
+                await fs.rm(templateFile);
+
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'name',
+                        order: 'asc'
+                    });
+
+                expect(res.status).toBe(500);
+                expect(res.body.message).toContain('ENOENT');
+            });
+
+            // Test Case 4: Malformed template JSON
+            it('GET /tasks should return 500 when the fallback template contains invalid JSON', async () => {
+                await fs.rm(tasksFile);
+                await fs.writeFile(templateFile, 'Invalid JSON', 'utf8');
+
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'name',
+                        order: 'asc'
+                    });
+
+                expect(res.status).toBe(500);
+                expect(typeof res.body.message).toBe('string');
+                expect(res.body.message.length).toBeGreaterThan(0);
+            });
+        });
     });
 
     describe('Task Filtering API', () => {
@@ -586,7 +672,78 @@ describe('Task Management API', () => {
                 expect(res.status).toBe(200);
                 expect(res.body).toEqual(singleTask);
             });
+        });
 
+        describe('Error Handling and Exceptions', () => {
+            // Test Case 1: Missing task file with template fallback
+            it('GET /filter-tasks should use the template when the task file is missing', async () => {
+                const templateTasks = [
+                    testTasks[0],
+                    testTasks[2]
+                ];
+
+                await fs.writeFile(templateFile, JSON.stringify(templateTasks), 'utf8');
+                await fs.rm(tasksFile);
+
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '1'
+                    });
+
+                expect(res.status).toBe(200);
+                expect(res.body.length).toBe(1);
+
+                expect(res.body.map(task => task.id)).toEqual([
+                    't001'
+                ]);
+            });
+
+            // Test Case 2: Malformed task JSON
+            it('GET /filter-tasks should return 500 when the task file contains invalid JSON', async () => {
+                await fs.writeFile(tasksFile, 'Invalid JSON', 'utf8');
+
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '1'
+                    });
+
+                expect(res.status).toBe(500);
+                expect(typeof res.body.message).toBe('string');
+                expect(res.body.message.length).toBeGreaterThan(0);
+            });
+
+            // Test Case 3: Missing task and template files
+            it('GET /filter-tasks should return 500 when both task and template files are missing', async () => {
+                await fs.rm(tasksFile);
+                await fs.rm(templateFile);
+
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '1'
+                    });
+
+                expect(res.status).toBe(500);
+                expect(res.body.message).toContain('ENOENT');
+            });
+
+            // Test Case 4: Malformed template JSON
+            it('GET /filter-tasks should return 500 when the fallback template contains invalid JSON', async () => {
+                await fs.rm(tasksFile);
+                await fs.writeFile(templateFile, 'Invalid JSON', 'utf8');
+
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '1'
+                    });
+
+                expect(res.status).toBe(500);
+                expect(typeof res.body.message).toBe('string');
+                expect(res.body.message.length).toBeGreaterThan(0);
+            });
         });
     });
 });
