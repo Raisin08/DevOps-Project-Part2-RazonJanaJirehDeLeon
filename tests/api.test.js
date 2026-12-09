@@ -219,6 +219,48 @@ describe('Task Management API', () => {
                 ]);
             });
         });
+
+        describe('Negative Test Cases', () => {
+            // Test Case 1: Invalid sorting field
+            it('GET /tasks should return 400 for an invalid sorting field', async () => {
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'category',
+                        order: 'asc'
+                    });
+
+                expect(res.status).toBe(400);
+                expect(res.body.message).toBe('Invalid sorting field. Use name, priority or date.');
+            });
+
+            // Test Case 2: Invalid sorting order
+            it('GET /tasks should return 400 for an invalid sorting order', async () => {
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'name',
+                        order: 'random'
+                    });
+
+                expect(res.status).toBe(400);
+                expect(res.body.message).toBe('Invalid sorting order. Use asc or desc.');
+            });
+
+            // Test Case 3: Invalid sorting field and order
+            it('GET /tasks should validate the sorting field before the sorting order', async () => {
+                const res = await request(app)
+                    .get('/tasks')
+                    .query({
+                        sortBy: 'unknown',
+                        order: 'random'
+                    });
+
+                expect(res.status).toBe(400);
+                expect(res.body.message).toBe('Invalid sorting field. Use name, priority or date.');
+            });
+
+        });
     });
 
     describe('Task Filtering API', () => {
@@ -321,6 +363,33 @@ describe('Task Management API', () => {
                 )).toBe(true);
             });
         });
-    });
 
+        describe('Negative Test Cases', () => {
+            // Test Case 1: No filtering criteria
+            it('GET /filter-tasks should return 400 when no filtering criteria are provided', async () => {
+                const res = await request(app)
+                    .get('/filter-tasks');
+
+                expect(res.status).toBe(400);
+
+                expect(res.body.error).toBe('At least one filter option is required');
+            });
+
+            // Test Case 2: Empty filtering criteria
+            it('GET /filter-tasks should return 400 when all filtering criteria are empty', async () => {
+                const res = await request(app)
+                    .get('/filter-tasks')
+                    .query({
+                        categoryId: '',
+                        priorityId: '',
+                        statusId: '',
+                        subjectId: ''
+                    });
+
+                expect(res.status).toBe(400);
+                expect(res.body.error).toBe('At least one filter option is required');
+            });
+
+        });
+    });
 });
