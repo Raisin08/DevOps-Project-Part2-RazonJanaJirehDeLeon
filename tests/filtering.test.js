@@ -171,42 +171,89 @@ describe('Unit Tests for Task Filtering', () => {
         });
 
         // Test Case 5: Filter tasks by multiple criteria
-    it('filterTasks should return tasks matching all selected criteria', async () => {
-        const mockData = JSON.stringify([
-            { id: 't001', name: 'Complete DevOps Project Part 2', categoryId: '1', priorityId: '1', statusId: '1', subjectId: 'DVOPS'},
-            { id: 't002',name: 'Successfully Test Backend', categoryId: '2', priorityId: '1', statusId: '1', subjectId: 'DVOPS' },
-            { id: 't003', name: 'Successfully Test Frontend',categoryId: '1',priorityId: '2',statusId: '1',subjectId: 'DVOPS' },
-            { id: 't004', name: 'Submit SCA Assignment', categoryId: '1', priorityId: '1', statusId: '2', subjectId: 'SCA' },
-            { id: 't005', name: 'Revise CMATH', categoryId: '1', priorityId: '1', statusId: '1', subjectId: 'CMATH' },
-            { id: 't006', name: 'Complete DevOps Project Part 3', categoryId: '1', priorityId: '1', statusId: '1', subjectId: 'DVOPS' }
-        ]);
+        it('filterTasks should return tasks matching all selected criteria', async () => {
+            const mockData = JSON.stringify([
+                { id: 't001', name: 'Complete DevOps Project Part 2', categoryId: '1', priorityId: '1', statusId: '1', subjectId: 'DVOPS'},
+                { id: 't002',name: 'Successfully Test Backend', categoryId: '2', priorityId: '1', statusId: '1', subjectId: 'DVOPS' },
+                { id: 't003', name: 'Successfully Test Frontend',categoryId: '1',priorityId: '2',statusId: '1',subjectId: 'DVOPS' },
+                { id: 't004', name: 'Submit SCA Assignment', categoryId: '1', priorityId: '1', statusId: '2', subjectId: 'SCA' },
+                { id: 't005', name: 'Revise CMATH', categoryId: '1', priorityId: '1', statusId: '1', subjectId: 'CMATH' },
+                { id: 't006', name: 'Complete DevOps Project Part 3', categoryId: '1', priorityId: '1', statusId: '1', subjectId: 'DVOPS' }
+            ]);
 
-        fs.readFile.mockResolvedValue(mockData);
+            fs.readFile.mockResolvedValue(mockData);
 
-        const req = {
-            query: {
-                categoryId: '1',
-                priorityId: '1',
-                statusId: '1',
-                subjectId: 'DVOPS'
-            }
-        };
+            const req = {
+                query: {
+                    categoryId: '1',
+                    priorityId: '1',
+                    statusId: '1',
+                    subjectId: 'DVOPS'
+                }
+            };
 
-        const res = {
-            status: jest.fn().mockReturnThis(),
-            json: jest.fn()
-        };
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
 
-        await filterTasks(req, res);
+            await filterTasks(req, res);
 
-        expect(res.status).toHaveBeenCalledWith(200);
+            expect(res.status).toHaveBeenCalledWith(200);
 
-        const response = res.json.mock.calls[0][0];
+            const response = res.json.mock.calls[0][0];
 
-        expect(response.length).toEqual(2);
-        expect(response.map(task => task.id)).toEqual([
-            't001', 't006'
-        ]);
+            expect(response.length).toEqual(2);
+            expect(response.map(task => task.id)).toEqual([
+                't001', 't006'
+            ]);
+        });
     });
+
+    describe('Negative Test Cases', () => {
+        // Test Case 6: No filtering criteria provided
+        it('filterTasks should return 400 when no filter criteria are provided', async () => {
+            const req = {
+                query: {}
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await filterTasks(req, res);
+
+            expect(res.status).toHaveBeenCalledWith(400);
+
+            const response = res.json.mock.calls[0][0];
+            expect(response.error).toEqual('At least one filter option is required');
+            expect(fs.readFile).not.toHaveBeenCalled();
+        });
+
+        // Test Case 7: Empty filtering criteria
+        it('filterTasks should return 400 when all filter criteria are empty', async () => {
+            const req = {
+                query: {
+                    categoryId: '',
+                    priorityId: '',
+                    statusId: '',
+                    subjectId: ''
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await filterTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(400);
+
+            const response = res.json.mock.calls[0][0];
+            expect(response.error).toEqual('At least one filter option is required');
+
+            expect(fs.readFile).not.toHaveBeenCalled();
+        });
     });
 });

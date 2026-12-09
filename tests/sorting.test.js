@@ -235,4 +235,73 @@ describe('Unit Tests for Task Sorting', () => {
             ]);
         })
     });
+
+    describe('Negative Test Cases', () => {
+        // Test Case 7: Invalid sorting field
+        it('sortTasks should return 400 for an invalid sorting field', async () => {
+            const req = {
+                query: {
+                    sortBy: 'category',
+                    order: 'asc'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(400);
+
+            const response = res.json.mock.calls[0][0];
+
+            expect(response.message).toEqual('Invalid sorting field. Use name, priority or date.');
+            expect(fs.readFile).not.toHaveBeenCalled();
+        });
+
+        // Test Case 8: Invalid sorting order
+        it('sortTasks should return 400 for an invalid sorting order', async () => {
+            const req = {
+                query: {
+                    sortBy: 'name',
+                    order: 'random'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(400);
+
+            const response = res.json.mock.calls[0][0];
+            expect(response.message).toEqual('Invalid sorting order. Use asc or desc.');
+            expect(fs.readFile).not.toHaveBeenCalled();
+        });
+
+        // Test Case 9: Invalid sorting field and order
+        it('sortTasks should reject an invalid sorting field before an invalid order', async () => {
+            const req = {
+                query: {
+                    sortBy: 'invalidField',
+                    order: 'invalidOrder'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(400);
+
+            const response = res.json.mock.calls[0][0];
+            expect(response.message).toEqual('Invalid sorting field. Use name, priority or date.');
+            expect(fs.readFile).not.toHaveBeenCalled();
+        });
+    });
 });
