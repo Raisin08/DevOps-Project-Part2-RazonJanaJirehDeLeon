@@ -252,7 +252,6 @@ describe('Unit Tests for Task Filtering', () => {
 
             const response = res.json.mock.calls[0][0];
             expect(response.error).toEqual('At least one filter option is required');
-
             expect(fs.readFile).not.toHaveBeenCalled();
         });
     });
