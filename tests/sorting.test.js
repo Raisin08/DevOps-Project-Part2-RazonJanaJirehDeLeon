@@ -304,4 +304,129 @@ describe('Unit Tests for Task Sorting', () => {
             expect(fs.readFile).not.toHaveBeenCalled();
         });
     });
+
+    describe('Edge Cases', () => {
+        // Test Case 10: Sort an empty task list
+        it('sortTasks should return an empty array when there are no tasks', async () => {
+            const mockData = JSON.stringify([]);
+            fs.readFile.mockResolvedValue(mockData);
+
+            const req = {
+                query: {
+                    sortBy: 'name',
+                    order: 'asc'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const response = res.json.mock.calls[0][0];
+            expect(response).toEqual([]);
+        });
+
+        // Test Case 11: Sort a single task
+        it('sortTasks should return the original task when only one task exists', async () => {
+
+            const mockData = JSON.stringify([
+                { id: 't001', name: 'Complete DVOPS Project Part 2' }
+            ]);
+
+            fs.readFile.mockResolvedValue(mockData);
+
+            const req = {
+                query: {
+                    sortBy: 'name',
+                    order: 'desc'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const response = res.json.mock.calls[0][0];
+
+            expect(response.length).toEqual(1);
+            expect(response).toEqual(JSON.parse(mockData));
+        });
+
+        // Test Case 12: Case-insensitive name sorting
+        it('sortTasks should sort task names regardless of letter casing', async () => {
+
+            const mockData = JSON.stringify([
+                { id: 't001', name: 'machine Research' },
+                { id: 't002', name: 'IoT project' },
+                { id: 't003', name: 'amdt assignment' },
+                { id: 't004', name: 'Complete DVOPS Project Part 2' }
+            ]);
+
+            fs.readFile.mockResolvedValue(mockData);
+
+            const req = {
+                query: {
+                    sortBy: 'name',
+                    order: 'asc'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const response = res.json.mock.calls[0][0];
+
+            expect(response.length).toEqual(4);
+            expect(response.map(task => task.name)).toEqual([
+                'amdt assignment', 'Complete DVOPS Project Part 2', 'IoT project', 'machine Research'
+            ]);
+        });
+
+        // Test Case 13: Sort tasks with identical priorities
+        it('sortTasks should preserve the relative order of tasks with equal priorities', async () => {
+            const mockData = JSON.stringify([
+                { id: 't001', name: 'Revise CMATH', priorityId: '2' },
+                { id: 't002', name: 'Complete DVOPS Project Part 2', priorityId: '1' },
+                { id: 't003', name: 'Submit SCA Assignment', priorityId: '2' },
+                { id: 't004', name: 'Finish FWEB MVP', priorityId: '1' }
+            ]);
+
+            fs.readFile.mockResolvedValue(mockData);
+
+            const req = {
+                query: {
+                    sortBy: 'priority',
+                    order: 'asc'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const response = res.json.mock.calls[0][0];
+
+            expect(response.length).toEqual(4);
+            expect(response.map(task => task.id)).toEqual([
+                't002', 't004', 't001', 't003'
+            ]);
+        });
+    })
 });

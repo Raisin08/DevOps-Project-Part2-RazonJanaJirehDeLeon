@@ -255,4 +255,116 @@ describe('Unit Tests for Task Filtering', () => {
             expect(fs.readFile).not.toHaveBeenCalled();
         });
     });
+
+    describe('Edge Cases', () => {
+        // Test Case 8: Filter an empty task list
+        it('filterTasks should return an empty array when there are no tasks', async () => {
+            const mockData = JSON.stringify([]);
+
+            fs.readFile.mockResolvedValue(mockData);
+
+            const req = {
+                query: {
+                    categoryId: '1'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await filterTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const response = res.json.mock.calls[0][0];
+            expect(response).toEqual([]);
+        });
+
+        // Test Case 9: No matching tasks
+        it('filterTasks should return an empty array when no tasks match the criteria', async () => {
+            const mockData = JSON.stringify([
+                { id: 't001', name: 'Revise CMATH', categoryId: '1' },
+                { id: 't002', name: 'Complete DVOPS Project Part 2', categoryId: '1' },
+                { id: 't003', name: 'Buy Groceries', categoryId: '2' }
+            ]);
+
+            fs.readFile.mockResolvedValue(mockData);
+
+            const req = {
+                query: {
+                    categoryId: '3'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await filterTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const response = res.json.mock.calls[0][0];
+            expect(response).toEqual([]);
+        });
+
+        // Test Case 10: All tasks match the filter
+        it('filterTasks should return all tasks when every task matches the criteria', async () => {
+            const mockData = JSON.stringify([
+                { id: 't001', name: 'Revise CMATH', categoryId: '1' },
+                { id: 't002', name: 'Complete DVOPS Project Part 2', categoryId: '1' },
+                { id: 't003', name: 'Submit SCA Assignment', categoryId: '1' }
+            ]);
+
+            fs.readFile.mockResolvedValue(mockData);
+
+            const req = {
+                query: {
+                    categoryId: '1'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await filterTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const response = res.json.mock.calls[0][0];
+
+            expect(response.length).toEqual(3);
+            expect(response).toEqual(JSON.parse(mockData));
+        });
+
+        // Test Case 11: Filter a single matching task
+        it('filterTasks should return the task when a single task matches the criteria', async () => {
+            const mockData = JSON.stringify([
+                { id: 't001', name: 'Complete Report', categoryId: '1' }
+            ]);
+
+            fs.readFile.mockResolvedValue(mockData);
+
+            const req = {
+                query: {
+                    categoryId: '1'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await filterTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const response = res.json.mock.calls[0][0];
+
+            expect(response.length).toEqual(1);
+            expect(response).toEqual(JSON.parse(mockData));
+        });
+    })
 });
