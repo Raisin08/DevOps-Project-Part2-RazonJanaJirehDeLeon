@@ -428,5 +428,161 @@ describe('Unit Tests for Task Sorting', () => {
                 't002', 't004', 't001', 't003'
             ]);
         });
+    });
+
+    describe('Default Behaviour', () => {
+        // Test Case 14: Default sorting parameters
+        it('sortTasks should default to name ascending when no parameters are provided', async () => {
+
+            const mockData = JSON.stringify([
+                { id: 't001', name: 'Revise CMATH' },
+                { id: 't002', name: 'Buy Groceries' },
+                { id: 't003', name: 'Complete DVOPS Project Part 2' }
+            ]);
+
+            fs.readFile.mockResolvedValue(mockData);
+
+            const req = {
+                query: {}
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const response = res.json.mock.calls[0][0];
+
+            expect(response.length).toEqual(3);
+            expect(response.map(task => task.name)).toEqual([
+                'Buy Groceries', 'Complete DVOPS Project Part 2', 'Revise CMATH'
+            ]);
+        });
+    });
+
+    describe('Error Handling and Exceptions', () => {
+        // Test Case 15: Missing task file
+        it('sortTasks should use the template file when the task file does not exist', async () => {
+            const mockError = new Error('File not found');
+            mockError.code = 'ENOENT';
+
+            const mockData = JSON.stringify([
+                { id: 't001', name: 'Complete DVOPS Project Part 2' },
+                { id: 't002', name: 'Buy Groceries' }
+            ]);
+
+            fs.readFile.mockRejectedValueOnce(mockError).mockResolvedValueOnce(mockData);
+
+            const req = {
+                query: {
+                    sortBy: 'name',
+                    order: 'asc'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const response = res.json.mock.calls[0][0];
+            expect(response.map(task => task.name)).toEqual([
+                'Buy Groceries',
+                'Complete DVOPS Project Part 2'
+            ]);
+
+            expect(fs.readFile).toHaveBeenCalledTimes(2);
+            expect(fs.readFile).toHaveBeenNthCalledWith(1, require('path').join('utils', 'task.json'), 'utf8');
+            expect(fs.readFile).toHaveBeenNthCalledWith(2, require('path').join('utils', 'task.template.json'), 'utf8');
+        });
+
+        // Test Case 16: Unexpected file-reading error
+        it('sortTasks should return 500 when an unexpected file-reading error occurs', async () => {
+            const mockError = new Error('Permission denied');
+            mockError.code = 'EACCES';
+
+            fs.readFile.mockRejectedValue(mockError);
+
+            const req = {
+                query: {
+                    sortBy: 'name',
+                    order: 'asc'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(500);
+
+            const response = res.json.mock.calls[0][0];
+            expect(response.message).toEqual('Permission denied');
+            expect(fs.readFile).toHaveBeenCalledTimes(1);
+        });
+
+        // Test Case 17: Malformed JSON data
+        it('sortTasks should return 500 when task data contains invalid JSON', async () => {
+            fs.readFile.mockResolvedValue('Invalid JSON data');
+
+            const req = {
+                query: {
+                    sortBy: 'name',
+                    order: 'asc'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(500);
+
+            const response = res.json.mock.calls[0][0];
+
+            expect(response.message).toEqual(expect.any(String));
+            expect(response.message.length).toBeGreaterThan(0);
+            expect(fs.readFile).toHaveBeenCalledTimes(1);
+        });
+
+        // Test Case 18: Template file-reading failure
+        it('sortTasks should return 500 when the template file cannot be read', async () => {
+            const taskError = new Error('Task file not found');
+            taskError.code = 'ENOENT';
+
+            const templateError = new Error('Template file not found');
+            templateError.code = 'ENOENT';
+
+            fs.readFile.mockRejectedValueOnce(taskError).mockRejectedValueOnce(templateError);
+
+            const req = {
+                query: {
+                    sortBy: 'name',
+                    order: 'asc'
+                }
+            };
+
+            const res = {
+                status: jest.fn().mockReturnThis(),
+                json: jest.fn()
+            };
+
+            await sortTasks(req, res);
+            expect(res.status).toHaveBeenCalledWith(500);
+
+            const response = res.json.mock.calls[0][0];
+            expect(response.message).toEqual('Template file not found');
+            expect(fs.readFile).toHaveBeenCalledTimes(2);
+        });
     })
 });
